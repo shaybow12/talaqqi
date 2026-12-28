@@ -7,9 +7,16 @@ const Match = (() => {
     return s.replace(MARKS, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
       .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').replace(/[^\u0627-\u064a]/g, '');
   }
-  const NUM = { '1': 'واحد', '2': 'اثنان', '3': 'ثلاثة', '4': 'أربعة', '5': 'خمسة', '6': 'ستة', '7': 'سبعة', '8': 'ثمانية', '9': 'تسعة', '10': 'عشرة', '100': 'مائة', '1000': 'ألف' };
-  const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  const split = t => digits(t).split(/[\s\u060c\u061b.,:;!?؟«»()"'\-]+/).map(w => NUM[w] || w).map(norm).filter(Boolean);
+  // Recognisers write numbers as digits ("4 أحكام", "14"): they are written out again, as in a poem.
+  const ONE = ['', 'واحد', 'اثنان', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثمان', 'تسع'], TEN = ['', 'عشر', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  function say(n) {
+    if (n >= 1000) return (n >= 2000 ? say(Math.floor(n / 1000)) + ' ' : '') + 'ألف' + (n % 1000 ? ' و' + say(n % 1000) : '');
+    if (n >= 100) { const h = Math.floor(n / 100); return (h === 2 ? 'مائتان' : (h > 2 ? ONE[h] : '') + 'مائة') + (n % 100 ? ' و' + say(n % 100) : ''); }
+    if (n === 10) return 'عشرة'; if (n < 10) return ONE[n] + (n > 2 ? 'ة' : ''); if (n < 20) return (n === 11 ? 'أحد' : n === 12 ? 'اثنا' : ONE[n % 10]) + ' عشر';
+    return (n % 10 ? ONE[n % 10] + ' و' : '') + TEN[Math.floor(n / 10)];
+  }
+  const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\d+/g, d => ' ' + (+d && +d < 1e5 ? say(+d) : '') + ' ');
+  const split = t => digits(t).split(/[\s\u060c\u061b.,:;!?؟«»()"'\-]+/).map(norm).filter(Boolean);
 
   // Letters that recognisers often swap cost less than other letters.
   const NEAR = {};
@@ -59,7 +66,19 @@ const Match = (() => {
     }
     _apply(hw, final) {
       const st = this.base.map(x => ({ ...x })); this.view = st; this.vpos = this.pos; if (!hw.length) return;
-      const path = this._align(hw); if (!path) return;
+      let path = this._align(hw); if (!path) return;
+      // Lost the thread? When a whole piece fits nowhere here but fits well a little further on, go on from there.
+      // The words in between were maybe said but not heard clearly: they are marked as unsure, not as mistakes.
+      if (final && hw.length >= 3 && path.filter(e => e.t === 'm' && e.q >= this.okT).length < 2) {
+        const p0 = this.pos; let best = null;
+        for (let s = p0 + 1; s < Math.min(this.N, p0 + 90); s++) {
+          if (Math.max(sim(hw[0], this.w[s].n), sim(hw[1], this.w[s].n), s + 1 < this.N ? sim(hw[1], this.w[s + 1].n) : 0) < .6) continue;
+          this.pos = s; const q = this._align(hw); this.pos = p0; if (!q) continue;
+          const g = q.filter(e => e.t === 'm' && e.q >= this.okT).length;
+          if (g >= 2 && g >= hw.length * .4 && (!best || g > best.g)) best = { s, q, g };
+        }
+        if (best) { for (let i = p0; i < best.s; i++) if (st[i].s === H) st[i].s = UNSURE; this.vpos = best.s; this.pos = best.s; path = best.q; this.jumped = (this.jumped || 0) + 1; }
+      }
       // Index of the last good word: mistakes before it are certain, later ones may still change.
       const good = []; path.forEach((e, k) => { if (e.t === 'm' && e.q >= this.unT) good.push(k); });
       const goodAfter = k => { let c = 0; for (let x = good.length - 1; x >= 0 && good[x] > k; x--) c++; return c; };

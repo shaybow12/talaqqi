@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Talaqqī</title>
-<meta name="claude:search" content="Talaqqī: an app for memorising Arabic didactic poems (mutun). The reader recites aloud from memory, the app follows word by word, reveals what was right and marks missed or wrong words. Has nine poems in tajwid, Shafi'i fiqh, nahw, sarf and hadith, spaced repetition and own texts. Parchment and gold look with a wooden writing tablet. Similar to Tarteel, for poems.">
+<meta name="claude:search" content="Talaqqī: an app for memorising Arabic didactic poems (mutun). The reader recites aloud from memory, an on-device AI listener (Whisper) writes down what was said, and the app reveals each right word and marks missed or wrong ones. Has nine poems in tajwid, Shafi'i fiqh, nahw, sarf and hadith, whole-poem recitation, spaced repetition and own texts. Parchment and gold look with a wooden writing tablet. Similar to Tarteel, for poems.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -94,6 +94,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .w.s4{text-decoration:underline dotted 2px var(--mak);text-underline-offset:.32em}
 .w.s5{color:var(--jaw)}
 .w.s6{text-decoration:underline 2px var(--ikh);text-underline-offset:.32em}
+#leaf>div[data-v]{content-visibility:auto;contain-intrinsic-size:auto 130px}#mic:disabled{opacity:.55}
 .hero .leaf{padding-bottom:14px}.hero .bayt{font-size:25px}
 .hero .go{display:flex;width:100%;justify-content:center;align-items:center;gap:9px;min-height:54px;font-size:18px;border-radius:16px;margin-top:10px}
 .hero .sub{text-align:center;font-size:14px;color:var(--mut);margin-top:8px}
@@ -126,7 +127,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </style>
 <section id="digt" hidden>
   <div class="bar"><div class="wrap"><button class="ico" data-back aria-label="Tilbage"><svg class="i flip" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="grow" id="pT"></h2><button class="ico" id="edBtn" aria-label="Ret vers"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button></div>
-  <div class="wrap" style="margin-top:8px"><select id="chSel" class="v" style="width:100%;font-family:'Noto Naskh Arabic',serif" aria-label="Kapitel"></select></div></div>
+  <div class="wrap" style="margin-top:8px;display:block"><select id="chSel" class="v" style="width:100%;font-family:'Noto Naskh Arabic',serif" aria-label="Kapitel"></select><div class="seg" style="margin-top:8px"><button id="allC" data-i="wholeCh">Hele kapitlet</button><button id="allP" data-i="wholePoem">Hele digtet</button></div></div></div>
   <div class="wrap vs" id="vs"></div>
   <div class="pick"><div class="wrap"><div class="grow"><b id="selT"></b><span class="small" id="selH"></span></div><button class="gold go" id="goRec"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span data-i="recite">Læs op</span></button></div></div>
 </section>
@@ -201,6 +202,7 @@ dialog .row{margin-top:14px}dialog .row button{flex:1}
 <a href="#mere" data-v="mere"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i="t3">Mere</span></a>
 </div></nav>
 <script src="match.js"></script>
+<script src="asr.js"></script>
 <script src="strings.js"></script>
 <script src="app.js"></script>
 </body></html>

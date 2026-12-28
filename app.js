@@ -14,8 +14,9 @@ const POEMS = [
 const STEP = [0, 1, 3, 7, 14, 30, 60], KEY = 'talaqqi.v1';
 
 /* ---------- what the app remembers (on this device only) ---------- */
-let st = { prog: {}, miss: {}, log: {}, own: [], edits: {}, last: null, set: { lang: 'da', mode: 'auto', level: 'normal', mic: 'auto', hide: 'all', fs: 25 } };
+let st = { prog: {}, miss: {}, log: {}, own: [], edits: {}, last: null, set: { lang: 'da', mode: 'auto', level: 'normal', mic: 'ai', ai: 'base', hide: 'all', fs: 25 }, aiOk: {} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = { ...st, ...s, set: { ...st.set, ...s.set } }; } catch (e) {}
+if (st.set.mic === 'auto') st.set.mic = 'ai'; st.aiOk = st.aiOk || {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const t = (k, o = {}) => { let s = (STR[st.set.lang] || STR.da)[k]; if (s === undefined) s = STR.da[k]; return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (m, x) => x in o ? o[x] : m) : s; };
 const day = (add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -83,7 +84,7 @@ async function openPoem(id, at) {
   cur = id; const p = meta(id), u = (() => { const g = prog(id); let a = 0; while (a < p.n && g[a] && g[a][0] > 0) a++; return a >= p.n ? 0 : a; })();
   const a = at ?? u; sel = { a, b: Math.min(p.n - 1, a + 2), open: false };
   $('#pT').innerHTML = `${esc(title(p))}<small>${known(id) ? t('known', { k: known(id), n: p.n }) : t('nverses', { n: p.n })}</small>`;
-  const cs = $('#chSel'); cs.hidden = cs.parentElement.hidden = T.ch.length < 2; cs.innerHTML = T.ch.map(([i, n]) => `<option value="${i}">${esc(n)} (${i + 1})</option>`).join('');
+  const cs = $('#chSel'); cs.hidden = T.ch.length < 2; $('#allC').hidden = T.ch.length < 2; cs.innerHTML = T.ch.map(([i, n]) => `<option value="${i}">${esc(n)} (${i + 1})</option>`).join('');
   const heads = new Map(T.ch), g = prog(id);
   $('#vs').innerHTML = T.v.map((v, i) => (heads.has(i) && T.ch.length > 1 ? `<h3 class="ch" lang="ar">${esc(heads.get(i))}</h3>` : '') + `<button class="vrow" data-i="${i}">${bayt(v, esc, `<span class="no">${i + 1}<span class="lv${g[i] && g[i][0] > 3 ? ' m' : g[i] && g[i][0] > 0 ? ' k' : ''}"></span></span>`)}</button>`).join('') + (p.own ? `<button class="ghost" id="ownDel" style="width:100%">${t('ownDel')}</button>` : '');
   if (p.own) $('#ownDel').onclick = () => ask(t('delQ', { t: p.ar }), t('del'), () => { st.own = st.own.filter(o => o.id !== id); delete st.prog[id]; delete st.miss[id]; delete texts[id]; if (st.last && st.last.id === id) st.last = null; keep(); show('digte'); });
@@ -95,9 +96,11 @@ function paintSel() {
   $('#selT').textContent = range(sel.a, sel.b); $('#selH').textContent = t('pickHint');
   const T = texts[cur]; let c = 0; T.ch.forEach(([i]) => { if (i <= sel.a) c = i; }); $('#chSel').value = c;
 }
-$('#vs').addEventListener('click', e => { const r = e.target.closest('.vrow'); if (!r) return; const i = +r.dataset.i; if (sel.open && i > sel.a) { sel.b = Math.min(i, sel.a + 99); sel.open = false; } else sel = { a: i, b: i, open: true }; paintSel(); });
+$('#vs').addEventListener('click', e => { const r = e.target.closest('.vrow'); if (!r) return; const i = +r.dataset.i; if (sel.open && i > sel.a) { sel.b = i; sel.open = false; } else sel = { a: i, b: i, open: true }; paintSel(); });
 $('#chSel').onchange = e => { const i = +e.target.value; sel = { a: i, b: Math.min(meta(cur).n - 1, i + 2), open: false }; paintSel(); const el = $(`#vs .vrow[data-i="${i}"]`); el.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })); };
 $('#goRec').onclick = () => { backTo = 'digt'; recite(cur, sel.a, sel.b); };
+$('#allP').onclick = () => { backTo = 'digt'; recite(cur, 0, meta(cur).n - 1); };
+$('#allC').onclick = () => { const T = texts[cur]; let a = 0, b = meta(cur).n - 1; T.ch.forEach(([i], k) => { if (i <= sel.a) { a = i; b = k + 1 < T.ch.length ? T.ch[k + 1][0] - 1 : meta(cur).n - 1; } }); backTo = 'digt'; recite(cur, a, b); };
 $('#edBtn').onclick = () => {
   const i = sel.a, T = texts[cur], v = T.v[i], d = $('#dlg');
   d.innerHTML = `<h3>${t('edit', { a: i + 1 })}</h3><p class="small">${t('editHelp')}</p><label for="e1">${t('h1')}</label><input id="e1" class="v" lang="ar" dir="rtl"><label for="e2">${t('h2')}</label><input id="e2" class="v" lang="ar" dir="rtl">${(st.edits[cur] || {})[i] ? `<button class="ghost" id="eR">${t('reset')}</button>` : ''}<div class="row"><button id="eC">${t('cancel')}</button><button class="gold" id="eS">${t('save')}</button></div>`;
@@ -105,7 +108,7 @@ $('#edBtn').onclick = () => {
   const put = x => { if (x) (st.edits[cur] = st.edits[cur] || {})[i] = x; else if (st.edits[cur]) delete st.edits[cur][i]; T.v[i] = x || T.orig[i]; keep(); d.close(); const s = scrollY; openPoem(cur, i).then(() => scrollTo(0, s)); };
   $('#eC').onclick = () => d.close(); $('#eS').onclick = () => { const a = $('#e1').value.trim(), b = $('#e2').value.trim(); if (Match.split(a).length) put([a, b]); }; if ($('#eR')) $('#eR').onclick = () => put(null);
 };
-function ask(q, yes, fn) { const d = $('#dlg'); d.innerHTML = `<h3>${esc(q)}</h3><div class="row"><button id="aN">${t('cancel')}</button><button class="gold" id="aY">${esc(yes)}</button></div>`; d.showModal(); $('#aN').onclick = () => d.close(); $('#aY').onclick = () => { d.close(); fn(); }; }
+function ask(q, yes, fn, more = '', no = () => {}) { const d = $('#dlg'); d.innerHTML = `<h3>${esc(q)}</h3>${more ? `<p class="small" style="margin-bottom:6px">${esc(more)}</p>` : ''}<div class="row"><button id="aN">${t('cancel')}</button><button class="gold" id="aY">${esc(yes)}</button></div>`; d.showModal(); let said = false; d.onclose = () => { if (!said) no(); }; $('#aN').onclick = () => d.close(); $('#aY').onclick = () => { said = true; d.close(); fn(); }; }
 $('#addBtn').onclick = () => {
   const d = $('#dlg'); d.innerHTML = `<h3>${t('ownT')}</h3><label for="oN">${t('ownName')}</label><input id="oN"><label for="oT">${t('ownText')}</label><textarea id="oT" lang="ar"></textarea><p class="small">${t('ownHelp')}</p><div class="row"><button id="oC">${t('cancel')}</button><button class="gold" id="oS">${t('save')}</button></div>`;
   $('#oT').placeholder = t('ownPh'); d.showModal(); $('#oC').onclick = () => d.close();
@@ -117,21 +120,22 @@ const S = Match.S; let R = null;
 function recite(id, a, b, only) {
   const T = texts[id], W = [], vv = only || Array.from({ length: b - a + 1 }, (_, k) => a + k); let html = '', chNow = null;
   vv.forEach(i => {
-    const c = chapter(T, i); if (c && c !== chNow) { html += `<p class="chap" lang="ar">${esc(c)}</p>`; chNow = c; } else if (!html) html += `<p class="chap" lang="ar">${esc(meta(id).ar)}</p>`;
-    html += `<div data-v="${i}">` + bayt(T.v[i], (h, half) => h.split(/\s+/).map((w, k) => { const n = Match.norm(w); if (!n) return esc(w); W.push({ t: w, n, v: i, h: k === 0, f: k === 0 && half === 0 }); return `<span class="w" data-w="${W.length - 1}">${esc(w)}</span>`; }).join(' ')) + '</div>';
+    let kv = 0; const c = chapter(T, i); if (c && c !== chNow) { html += `<p class="chap" lang="ar">${esc(c)}</p>`; chNow = c; } else if (!html) html += `<p class="chap" lang="ar">${esc(meta(id).ar)}</p>`;
+    html += `<div data-v="${i}">` + bayt(T.v[i], (h, half) => h.split(/\s+/).map((w, k) => { const n = Match.norm(w); if (!n) return esc(w); W.push({ t: w, n, v: i, h: k === 0, f: k === 0 && half === 0, k: kv++ }); return `<span class="w" data-w="${W.length - 1}">${esc(w)}</span>`; }).join(' ')) + '</div>';
   });
-  R = { id, a, b, only, vv, W, tr: new Match.Tracker(W, st.set.level), peeked: st.set.hide === 'none', started: false };
+  R = { id, a, b, only, vv, W, tr: new Match.Tracker(W, st.set.level), peeked: st.set.hide === 'none', started: false, pw: null };
   $('#leaf').innerHTML = html; R.el = $$('#leaf .w'); $('#rT').innerHTML = `${esc(title(meta(id)))}<small>${only ? only.map(x => x + 1).join(', ') : range(a, b)}</small>`;
   $('#say').hidden = true; $('#micNote').hidden = true; setHeard(t('tapMic')); hideSeg(); show('recite'); paint();
-  ear.kbMode(st.set.mic === 'kb'); if (backTo !== 'gentag') st.last = { id, a, b }; keep();
+  ear.kbMode(ear.engine() === 'kb'); if (backTo !== 'gentag') st.last = { id, a, b }; keep();
 }
 function hideSeg() {
   const s = $('#hideSeg'); s.innerHTML = [['all', 'hideAll'], ['first', 'hideFirst'], ['none', 'hideNone']].map(([k, n]) => `<button data-h="${k}" aria-pressed="${st.set.hide === k}">${t(n)}</button>`).join('');
-  $$('button', s).forEach(b => b.onclick = () => { st.set.hide = b.dataset.h; if (b.dataset.h === 'none') R.peeked = true; keep(); hideSeg(); paint(); });
+  $$('button', s).forEach(b => b.onclick = () => { st.set.hide = b.dataset.h; if (b.dataset.h === 'none') R.peeked = true; keep(); hideSeg(); R.pw = null; paint(); });
 }
 function paint() {
-  if (!R) return; const V = R.tr.view, at = R.tr.vpos, mode = st.set.hide;
-  R.el.forEach((e, i) => { const s = V[i].s, seen = s !== S.H || mode === 'none' || (mode === 'first' && R.W[i].f); const c = 'w' + (seen ? '' : ' hid') + (i === at && s !== S.WRONG ? ' cur' : '') + (s > 1 ? ' s' + s : ''); if (e.className !== c) { e.className = c; if (seen) e.removeAttribute('aria-hidden'); else e.setAttribute('aria-hidden', 'true'); } });
+  if (!R) return; const V = R.tr.view, at = R.tr.vpos, mode = st.set.hide, N = R.el.length;
+  const lo = Math.max(0, Math.min(R.tr.pos, at) - 120), hi = Math.min(N, Math.max(R.tr.pos, at) + 160), pw = R.pw, a = pw ? Math.min(lo, pw[0]) : 0, b = pw ? Math.max(hi, pw[1]) : N; R.pw = [lo, hi];
+  for (let i = a; i < b; i++) { const e = R.el[i], s = V[i].s, seen = s !== S.H || mode === 'none' || (mode === 'first' && R.W[i].f); const c = 'w' + (seen ? '' : ' hid') + (i === at && s !== S.WRONG ? ' cur' : '') + (s > 1 ? ' s' + s : ''); if (e.className !== c) { e.className = c; if (seen) e.removeAttribute('aria-hidden'); else e.setAttribute('aria-hidden', 'true'); } }
   const c = R.el[Math.min(at, R.el.length - 1)]; if (c && R.started) { const r = c.getBoundingClientRect(), dock = $('.dock').offsetHeight, tall = window.visualViewport ? visualViewport.height : innerHeight, low = tall - dock - 70; if (r.bottom > low || r.top < 90) scrollBy({ top: r.top - Math.max(120, (tall - dock) * .4), behavior: 'smooth' }); }
   if (R.tr.done && !R.ending) { R.ending = setTimeout(() => { if (view === 'recite' && R.tr.done) finish(); else R.ending = 0; }, 1500); }
 }
@@ -147,12 +151,13 @@ $('#hint').onclick = () => { if (!R) return; ear.sync(); R.started = true; const
 $('#fin').onclick = () => finish();
 $('#mic').onclick = () => ear.toggle();
 
-/* ---------- listening: the browser's recogniser, or the microphone on the Arabic keyboard ---------- */
+/* ---------- listening: the AI on the phone, the phone's own recogniser, or the microphone on the Arabic keyboard ---------- */
 const ear = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, android = /Android/.test(navigator.userAgent), framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
-  let rec = null, want = false, done = 0, quick = 0, born = 0, got = false, quiet = 0, lock = null, kb = false, base = 0, idle = 0;
+  let rec = null, want = false, done = 0, quick = 0, born = 0, got = false, quiet = 0, lock = null, kb = false, base = 0, idle = 0, ai = false;
+  const engine = () => framed ? 'kb' : st.set.mic === 'kb' ? 'kb' : st.set.mic === 'ai' && typeof AI !== 'undefined' && AI.ok() ? 'ai' : SR ? 'sr' : typeof AI !== 'undefined' && AI.ok() ? 'ai' : 'kb';
   const mark = on => { $('#mic').classList.toggle('on', on); $('#mic').setAttribute('aria-label', t(on ? 'stopMic' : 'startMic')); $('#micI').style.display = on ? 'none' : ''; $('#stopI').style.display = on ? '' : 'none'; };
-  const note = k => { const n = $('#micNote'); n.hidden = !k; if (!k) return; n.innerHTML = `${t(k)}${kb ? '' : ` <button class="ghost" style="min-height:36px;padding:0 4px" id="toKb">${t('useKb')}</button>`}`; if ($('#toKb')) $('#toKb').onclick = () => { stop(); kbMode(true); $('#kbT').focus(); }; };
+  const note = (k, o) => { const n = $('#micNote'); n.hidden = !k; if (!k) return; n.innerHTML = `${esc(t(k, o))}${kb || k === 'aiLoad' || k === 'aiPrep' ? '' : ` <button class="ghost" style="min-height:36px;padding:0 4px" id="toKb">${t('useKb')}</button>`}`; if ($('#toKb')) $('#toKb').onclick = () => { stop(); kbMode(true); $('#kbT').focus(); }; };
   const awake = async on => { try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (lock) { lock.release(); lock = null; } } catch (e) {} };
   function kbMode(on, why) { kb = on; $('#kb').hidden = !on; $('#heard').hidden = on; $('.ctl').style.gridTemplateColumns = on ? '1fr 1fr' : ''; $('#mic').hidden = on; $('#kb .small').hidden = false; $('#kbT').value = ''; $('#kbT').placeholder = t('kbPh'); base = 0; note(why || ''); }
   function begin() {
@@ -167,31 +172,57 @@ const ear = (() => {
     rec.start();
   }
   function off() { want = false; mark(false); awake(false); clearTimeout(quiet); if (!kb && view === 'recite') setHeard(t(R && R.started ? 'paused' : 'tapMic')); }
+  // the AI: asks once before the download, then listens
+  async function startAI() {
+    const m = st.set.ai === 'small' ? 'small' : 'base';
+    if (AI.loaded !== m) {
+      if (!st.aiOk[m]) { const yes = await new Promise(r => ask(t('aiQ'), t('aiGet'), () => r(true), t('aiQt', { mb: AI.SIZE[m] }), () => r(false))); if (!yes || view !== 'recite') return; }
+      note('aiPrep'); $('#mic').disabled = true;
+      try { await AI.load(m, (a, b) => note('aiLoad', { p: Math.min(99, Math.floor(100 * a / b)) })); st.aiOk[m] = 1; keep(); }
+      catch (e) { $('#mic').disabled = false; note('aiErr'); return; }
+      $('#mic').disabled = false; note(''); if (view !== 'recite') return;
+    }
+    try {
+      const mine = R;
+      await AI.start({ text: (x, final) => { if (!R || R !== mine) return; if (x) heardText(x); if (final) heardEnd(); if (!want && !AI.pending()) setHeard(t(R.started ? 'paused' : 'tapMic')); },
+        voice: v => { if (want) setHeard(t(v ? 'listening' : AI.pending() ? 'writing' : 'listening')); } });
+    } catch (e) { note(e && e.name === 'NotAllowedError' ? 'e_mic' : 'aiErr'); return; }
+    ai = true; want = true; mark(true); awake(true); setHeard(t('listening'));
+  }
   function start() {
-    if (kb) return $('#kbT').focus(); if (framed || !SR) return kbMode(true, framed ? 'e_frame' : 'e_none');
+    const g = engine();
+    if (kb || g === 'kb') { if (!kb) kbMode(true, framed ? 'e_frame' : SR ? '' : 'e_none'); return $('#kbT').focus(); }
+    if (g === 'ai') return startAI();
     want = true; quick = 0; got = false; note(''); try { begin(); mark(true); awake(true); setHeard(t('listening')); quiet = setTimeout(() => { if (want && !got) note('e_silent'); }, 12000); } catch (e) { want = false; kbMode(true, 'e_none'); }
   }
-  function stop() { want = false; clearTimeout(quiet); if (rec) try { rec.stop(); } catch (e) {} mark(false); awake(false); sync(); if (!kb && view === 'recite') setHeard(t(R && R.started ? 'paused' : 'tapMic')); }
+  let draining = null;
+  function stop() {
+    want = false; clearTimeout(quiet); if (rec) try { rec.stop(); } catch (e) {} mark(false); awake(false); sync();
+    if (ai) { ai = false; draining = AI.stop().then(() => { draining = null; }); if (AI.pending() && view === 'recite') setHeard(t('writing')); }
+    else if (!kb && view === 'recite') setHeard(t(R && R.started ? 'paused' : 'tapMic'));
+  }
+  const busy = () => ai || !!draining;
+  const drain = async () => { if (ai) stop(); if (draining) await draining; };
   // keyboard: the field keeps growing while iPhone or Android dictates into it
   const words = () => $('#kbT').value.split(/\s+/).filter(Boolean);
   function sync() { clearTimeout(idle); if (kb) base = words().length; }
   $('#kbT').addEventListener('input', () => { const w = words(); if (w.length < base) base = w.length ? Math.max(0, w.length - 1) : 0; heardText(w.slice(base).join(' ')); $('#kbT').scrollTop = 1e5; clearTimeout(idle); idle = setTimeout(() => { heardEnd(); base = words().length; }, 2600); });
   $('#kbT').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); heardEnd(); base = words().length; } });
-  return { toggle: () => want ? stop() : start(), stop, sync, kbMode };
+  return { toggle: () => want ? stop() : start(), stop, sync, kbMode, engine, busy, drain, framed };
 })();
 function stopEar() { ear.stop(); if (R) clearTimeout(R.ending); $('#kbT').blur(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && view === 'recite') ear.stop(); });
 
 /* ---------- result, and when to see each verse again ---------- */
-function finish() {
-  if (!R) return; ear.sync(); R.tr.commit(); const r = R, B = r.tr.base; let end = r.tr.pos; while (end < B.length && B[end].s !== S.H) end++; stopEar(); const read = B.slice(0, end), c = s => read.filter(x => x.s === s).length;
-  const right = c(S.OK) + c(S.FIXED) + c(S.UNSURE), tot = read.length, bad = new Set(), soft = new Set(), full = new Set(r.vv.filter(v => r.W.every((w, i) => w.v !== v || i < end)));
+async function finish() {
+  if (!R || R.closing) return; if (ear.busy()) { R.closing = true; setHeard(t('wait')); await ear.drain(); if (R) R.closing = false; } if (!R || view !== 'recite') return; ear.sync(); R.tr.commit(); const r = R, B = r.tr.base; let end = r.tr.pos; while (end < B.length && B[end].s !== S.H) end++; stopEar(); const read = B.slice(0, end), c = s => read.filter(x => x.s === s).length;
+  const right = c(S.OK) + c(S.FIXED) + c(S.UNSURE), tot = read.length, bad = new Set(), soft = new Set(), lastW = new Map(); r.W.forEach((w, i) => lastW.set(w.v, i)); const full = new Set(r.vv.filter(v => lastW.get(v) < end));
   read.forEach((x, i) => { const v = r.W[i].v; if (x.s === S.WRONG || x.s === S.SKIP || x.s === S.HINT || x.s === S.H) bad.add(v); else if (x.s === S.FIXED) soft.add(v); });
   if (tot && !r.peeked) {
     const g = st.prog[r.id] = st.prog[r.id] || {}, cap = st.set.hide === 'first' ? 2 : 6, d = day(); let clean = 0;
     full.forEach(v => { const [l, due] = g[v] || [0, d]; let n = l; if (bad.has(v)) { if (!g[v]) return; n = Math.max(1, l - 2); g[v] = [n, day(1)]; return; } clean++; if (soft.has(v)) n = Math.max(1, l); else if (!g[v] || due <= d) n = Math.min(Math.max(cap, l), l + 1); else return; g[v] = [n, day(STEP[n])]; });
     st.log[d] = (st.log[d] || 0) + clean; const ks = Object.keys(st.log).sort(); while (ks.length > 60) delete st.log[ks.shift()];
-    const m = st.miss[r.id] = st.miss[r.id] || {}; read.forEach((x, i) => { const w = r.W[i], k = w.v + ':' + r.W.slice(0, i).filter(y => y.v === w.v).length; if (x.s === S.WRONG || x.s === S.SKIP || x.s === S.FIXED || x.s === S.HINT) m[k] = (m[k] || 0) + 1; else if (m[k]) { m[k] -= .5; if (m[k] <= 0) delete m[k]; } }); keep();
+    const m = st.miss[r.id] = st.miss[r.id] || {}; read.forEach((x, i) => { const w = r.W[i], k = w.v + ':' + w.k; if (x.s === S.WRONG || x.s === S.SKIP || x.s === S.FIXED || x.s === S.HINT) m[k] = (m[k] || 0) + 1; else if (m[k]) { m[k] -= .5; if (m[k] <= 0) delete m[k]; } }); keep();
   }
   const T = texts[r.id], pct = tot ? Math.floor(100 * right / tot) : 0, C = 2 * Math.PI * 46, q = x => `<span class="q" lang="ar" dir="rtl">${esc(x)}</span>`;
   const list = r.vv.filter(v => bad.has(v)).map(v => { const ws = []; r.W.forEach((w, i) => { if (w.v === v) ws.push(i); }); let k = 0; const line = bayt(T.v[v], h => h.split(/\s+/).map(w => { if (!Match.norm(w)) return esc(w); const i = ws[k++], s = i < end ? B[i].s : 0; return `<span class="w${s > 1 ? ' s' + s : ''}">${esc(w)}</span>`; }).join(' '), `<span class="no">${v + 1}</span>`);
@@ -199,10 +230,10 @@ function finish() {
     return `<div class="err">${line}<p>${part.join('<br>')}</p></div>`; }).join('');
   const rows = [['rOk', right], ['rWrong', c(S.WRONG)], ['rSkip', c(S.SKIP)], ['rHint', c(S.HINT)]].filter((x, i) => !i || x[1]);
   $('#resT').innerHTML = `${t('result')}<small>${esc(title(meta(r.id)))} · ${r.only ? r.only.map(x => x + 1).join(', ') : range(r.a, r.b)}</small>`;
-  const n = meta(r.id).n, nx = !r.only && r.b + 1 < n && tot && full.size === r.vv.length;
-  $('#res').innerHTML = !tot ? `<div class="card">${t('nothing')}</div><div class="acts"><button class="gold" id="rA">${t('again')}</button></div>` : `<div class="score"><svg class="ring" viewBox="0 0 112 112" role="img" aria-label="${pct}%"><circle cx="56" cy="56" r="46" fill="none" stroke="var(--sunk)" stroke-width="11"/><circle cx="56" cy="56" r="46" fill="none" stroke="${bad.size ? 'var(--g2)' : 'var(--ikh)'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C * pct / 100} ${C}" transform="rotate(-90 56 56)"/><text x="56" y="65" text-anchor="middle">${pct}%</text></svg><div>${bad.size ? '' : `<h3 style="font-size:22px;margin-bottom:6px">${t('great')}</h3>`}<ul>${rows.map(([k, v]) => `<li><b>${v}</b>${t(k)}</li>`).join('')}</ul></div></div>${r.peeked ? `<p class="small" style="margin-bottom:14px">${t('practice')}</p>` : ''}${list ? `<h3 style="margin:0 2px 8px">${t('mistakes')}</h3><div class="card">${list}</div>` : ''}<div class="acts">${bad.size && r.vv.length > bad.size ? `<button class="gold" id="rB">${t('onlyBad')}</button>` : ''}${!bad.size && nx ? `<button class="gold" id="rN">${t('next')}: ${range(r.b + 1, Math.min(n - 1, r.b + r.vv.length))}</button>` : ''}<button id="rA">${t('again')}</button><button class="ghost" data-back>${t('done')}</button></div>`;
+  const n = meta(r.id).n, nx = !r.only && r.b + 1 < n && tot && full.size === r.vv.length, left = !r.only && tot && end < r.W.length ? r.W[end].v : -1;
+  $('#res').innerHTML = !tot ? `<div class="card">${t('nothing')}</div><div class="acts"><button class="gold" id="rA">${t('again')}</button></div>` : `<div class="score"><svg class="ring" viewBox="0 0 112 112" role="img" aria-label="${pct}%"><circle cx="56" cy="56" r="46" fill="none" stroke="var(--sunk)" stroke-width="11"/><circle cx="56" cy="56" r="46" fill="none" stroke="${bad.size ? 'var(--g2)' : 'var(--ikh)'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C * pct / 100} ${C}" transform="rotate(-90 56 56)"/><text x="56" y="65" text-anchor="middle">${pct}%</text></svg><div>${bad.size ? '' : `<h3 style="font-size:22px;margin-bottom:6px">${t('great')}</h3>`}<ul>${rows.map(([k, v]) => `<li><b>${v}</b>${t(k)}</li>`).join('')}</ul></div></div>${r.peeked ? `<p class="small" style="margin-bottom:14px">${t('practice')}</p>` : ''}${list ? `<h3 style="margin:0 2px 8px">${t('mistakes')}</h3><div class="card">${list}</div>` : ''}<div class="acts">${bad.size && r.vv.length > bad.size ? `<button class="gold" id="rB">${t('onlyBad')}</button>` : ''}${!bad.size && nx ? `<button class="gold" id="rN">${t('next')}: ${range(r.b + 1, Math.min(n - 1, r.b + r.vv.length))}</button>` : ''}${left >= 0 ? `<button class="${bad.size ? '' : 'gold'}" id="rC">${t('contFrom', { a: left + 1 })}</button>` : ''}<button id="rA">${t('again')}</button><button class="ghost" data-back>${t('done')}</button></div>`;
   const on = (s, f) => { if ($(s)) $(s).onclick = f; };
-  on('#rA', () => recite(r.id, r.a, r.b, r.only)); on('#rB', () => recite(r.id, r.a, r.b, r.vv.filter(v => bad.has(v)))); on('#rN', () => recite(r.id, r.b + 1, Math.min(n - 1, r.b + r.vv.length)));
+  on('#rA', () => recite(r.id, r.a, r.b, r.only)); on('#rC', () => recite(r.id, left, r.b)); on('#rB', () => recite(r.id, r.a, r.b, r.vv.filter(v => bad.has(v)))); on('#rN', () => recite(r.id, r.b + 1, Math.min(n - 1, r.b + r.vv.length)));
   show('resultat');
 }
 
@@ -224,7 +255,7 @@ function more() {
   const s = st.set, seg = (k, o) => `<div class="seg" role="group">${o.map(([v, n]) => `<button data-k="${k}" data-x="${v}" aria-pressed="${String(s[k]) === String(v)}">${n}</button>`).join('')}</div>`, box = $('#mere');
   box.innerHTML = `<div style="height:calc(env(safe-area-inset-top,0px) + 8px)"></div><h2 class="h2">${t('t3')}</h2><div class="card">
   <div class="set"><h3>${t('strict')}</h3>${seg('level', [['mild', t('mild')], ['normal', t('normal')], ['strict', t('hard2')]])}<p class="small">${t('strictH')}</p></div>
-  <div class="set"><h3>${t('micT')}</h3>${seg('mic', [['auto', t('micAuto')], ['kb', t('micKb')]])}<p class="small">${t('micH')}</p></div>
+  <div class="set"><h3>${t('micT')}</h3>${seg('mic', [['ai', t('micAi')], ['sr', t('micSr')], ['kb', t('micKb')]])}<p class="small">${t(s.mic === 'ai' ? 'micAiH' : s.mic === 'sr' ? 'micSrH' : 'micH')}</p>${s.mic === 'ai' ? `<h3 style="margin-top:14px">${t('aiModel')}</h3>${seg('ai', [['base', t('aiBase')], ['small', t('aiSmall')]])}<p class="small">${t('aiModelH')}</p>` : ''}</div>
   <div class="set"><h3>${t('size')}</h3>${seg('fs', [[21, 'A'], [25, 'A+'], [30, 'A++']])}</div>
   <div class="set"><h3>${t('theme')}</h3>${seg('mode', [['auto', t('auto')], ['light', t('light')], ['dark', t('dark')]])}</div>
   <div class="set"><h3>${t('lang')}</h3>${seg('lang', [['da', 'Dansk'], ['en', 'English'], ['ar', 'العربية']])}</div></div>
