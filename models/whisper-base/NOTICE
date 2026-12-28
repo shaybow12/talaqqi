@@ -1,0 +1,3 @@
+Whisper base (OpenAI, https://huggingface.co/openai/whisper-base), Apache License 2.0.
+These files are the int8 ONNX export onnx-community/whisper-base (https://huggingface.co/onnx-community/whisper-base),
+unmodified, plus the tokenizer and preprocessor files of the same model family.
