@@ -1,6 +1,6 @@
 // Keeps the app and the poems on the phone, so it works offline. The AI listener's files are kept in a cache of their own,
 // so a new version of the app does not download them again.
-const CACHE = 'talaqqi-v3', AI_CACHE = 'talaqqi-ai-2';
+const CACHE = 'talaqqi-v4', AI_CACHE = 'talaqqi-ai-2';
 const CORE = ['./', 'index.html', 'app.js', 'match.js', 'strings.js', 'asr.js', 'asr-worker.js', 'mic-worklet.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   ...['tuhfa', 'jazariyya', 'zubad', 'nihaya', 'ajurrumiyya', 'durra', 'alfiyya', 'maqsud', 'bayquniyya'].map(x => 'texts/' + x + '.json')];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));

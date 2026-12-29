@@ -24,3 +24,11 @@ Kilder: [Shk199/mutoon-api](https://github.com/Shk199/mutoon-api) og [OpenITI](h
 ## Licenser
 
 Whisper (OpenAI) og ONNX-udgaven fra onnx-community: Apache 2.0. Transformers.js: Apache 2.0. ONNX Runtime Web: MIT. Se `NOTICE`-filerne i `models/` og `vendor/`.
+
+## Finding the place
+
+You can start reciting anywhere. `Find` in app.js keeps an index of the words of every poem. When the follower cannot follow (or from the home screen, "Recite from anywhere"), the heard words point to likely places, each place is matched word by word, and the app jumps there if one place clearly wins. Words that could not be followed are kept for a few pieces, so the search has enough to go on.
+
+## Speed
+
+Each pass works out sound features only for the sound there is. While a piece is still being recited, the words that the last two passes agree on are given to the next pass as its start, so it only writes the new words; the last pass of a piece hears it afresh.

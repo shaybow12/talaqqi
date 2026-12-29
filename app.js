@@ -72,8 +72,9 @@ async function home() {
     const T = await load(u.id); let first = true;
     const blank = (h) => h.split(/\s+/).map(w => { const s = `<span class="w${first ? '' : ' hid'}">${esc(w)}</span>`; return s; }).join(' ');
     const v = T.v[u.a]; const body = bayt(v, (h, k) => { first = k === 0; return blank(h); });
-    $('#hero').innerHTML = `<div class="lawh hero"><div class="leaf"><p class="chap" lang="ar">${esc(p.ar)}</p>${body}<button class="gold go" id="heroGo">${MIC}${t('recite')}</button><p class="sub">${esc(title(p))} · ${range(u.a, u.b)}</p></div></div>`;
+    $('#hero').innerHTML = `<div class="lawh hero"><div class="leaf"><p class="chap" lang="ar">${esc(p.ar)}</p>${body}<button class="gold go" id="heroGo">${MIC}${t('recite')}</button><button class="ghost" id="anyGo" style="width:100%;margin-top:6px">${t('anyT')}</button><p class="sub">${esc(title(p))} · ${range(u.a, u.b)}</p></div></div>`;
     $('#heroGo').onclick = () => { backTo = 'digte'; recite(u.id, u.a, u.b); };
+    $('#anyGo').onclick = () => findAny();
   } catch (e) { $('#hero').innerHTML = `<div class="card" style="margin-top:12px">${t('loadErr')}</div>`; }
 }
 
@@ -117,44 +118,120 @@ $('#addBtn').onclick = () => {
 
 /* ---------- reciting ---------- */
 const S = Match.S; let R = null;
-function recite(id, a, b, only) {
+function recite(id, a, b, only, keepEar) {
+  Find.add(id); if (!keepEar) setTimeout(findAll, 1500);
   const T = texts[id], W = [], vv = only || Array.from({ length: b - a + 1 }, (_, k) => a + k); let html = '', chNow = null;
   vv.forEach(i => {
     let kv = 0; const c = chapter(T, i); if (c && c !== chNow) { html += `<p class="chap" lang="ar">${esc(c)}</p>`; chNow = c; } else if (!html) html += `<p class="chap" lang="ar">${esc(meta(id).ar)}</p>`;
     html += `<div data-v="${i}">` + bayt(T.v[i], (h, half) => h.split(/\s+/).map((w, k) => { const n = Match.norm(w); if (!n) return esc(w); W.push({ t: w, n, v: i, h: k === 0, f: k === 0 && half === 0, k: kv++ }); return `<span class="w" data-w="${W.length - 1}">${esc(w)}</span>`; }).join(' ')) + '</div>';
   });
-  R = { id, a, b, only, vv, W, tr: new Match.Tracker(W, st.set.level), peeked: st.set.hide === 'none', started: false, pw: null };
+  R = { id, a, b, only, vv, W, tr: new Match.Tracker(W, st.set.level), peeked: st.set.hide === 'none', started: false, pw: null, lost: [] };
   $('#leaf').innerHTML = html; R.el = $$('#leaf .w'); $('#rT').innerHTML = `${esc(title(meta(id)))}<small>${only ? only.map(x => x + 1).join(', ') : range(a, b)}</small>`;
-  $('#say').hidden = true; $('#micNote').hidden = true; setHeard(t('tapMic')); hideSeg(); show('recite'); paint();
-  ear.kbMode(ear.engine() === 'kb'); if (backTo !== 'gentag') st.last = { id, a, b }; keep();
+  $('#say').hidden = true; if (!keepEar) { $('#micNote').hidden = true; setHeard(t('tapMic')); } hideSeg(); show('recite'); paint();
+  if (!keepEar) ear.kbMode(ear.engine() === 'kb'); if (backTo !== 'gentag') st.last = { id, a, b }; keep();
 }
 function hideSeg() {
   const s = $('#hideSeg'); s.innerHTML = [['all', 'hideAll'], ['first', 'hideFirst'], ['none', 'hideNone']].map(([k, n]) => `<button data-h="${k}" aria-pressed="${st.set.hide === k}">${t(n)}</button>`).join('');
   $$('button', s).forEach(b => b.onclick = () => { st.set.hide = b.dataset.h; if (b.dataset.h === 'none') R.peeked = true; keep(); hideSeg(); R.pw = null; paint(); });
 }
 function paint() {
-  if (!R) return; const V = R.tr.view, at = R.tr.vpos, mode = st.set.hide, N = R.el.length;
+  if (!R || R.find) return; const V = R.tr.view, at = R.tr.vpos, mode = st.set.hide, N = R.el.length;
   const lo = Math.max(0, Math.min(R.tr.pos, at) - 120), hi = Math.min(N, Math.max(R.tr.pos, at) + 160), pw = R.pw, a = pw ? Math.min(lo, pw[0]) : 0, b = pw ? Math.max(hi, pw[1]) : N; R.pw = [lo, hi];
   for (let i = a; i < b; i++) { const e = R.el[i], s = V[i].s, seen = s !== S.H || mode === 'none' || (mode === 'first' && R.W[i].f); const c = 'w' + (seen ? '' : ' hid') + (i === at && s !== S.WRONG ? ' cur' : '') + (s > 1 ? ' s' + s : ''); if (e.className !== c) { e.className = c; if (seen) e.removeAttribute('aria-hidden'); else e.setAttribute('aria-hidden', 'true'); } }
   const c = R.el[Math.min(at, R.el.length - 1)]; if (c && R.started) { const r = c.getBoundingClientRect(), dock = $('.dock').offsetHeight, tall = window.visualViewport ? visualViewport.height : innerHeight, low = tall - dock - 70; if (r.bottom > low || r.top < 90) scrollBy({ top: r.top - Math.max(120, (tall - dock) * .4), behavior: 'smooth' }); }
   if (R.tr.done && !R.ending) { R.ending = setTimeout(() => { if (view === 'recite' && R.tr.done) finish(); else R.ending = 0; }, 1500); }
 }
 const setHeard = (x, ar) => { const e = $('#heard span'); e.textContent = x; e.parentElement.style.direction = ar ? 'rtl' : ''; e.lang = ar ? 'ar' : st.set.lang; };
-function heardText(x) { if (!R) return; R.started = true; $('#kb .small').hidden = true; R.tr.feed(x); setHeard(x.split(/\s+/).slice(-6).join(' '), true); paint(); }
-function heardEnd() { if (!R) return; R.tr.commit(); paint(); }
+function heardText(x) {
+  if (!R) return; R.started = true; R.cur = x; $('#kb .small').hidden = true; setHeard(x.split(/\s+/).slice(-6).join(' '), true);
+  const hw = Match.split(x);
+  if (R.find) { const f = Find.locate(R.lost.concat(hw), null, R.lost.length); if (f) relocate(f, x); return; }
+  R.tr.feed(x);
+  // Not following? Maybe the reciter began somewhere else: look for the place (this poem first, then the others) and go on from there.
+  const words = R.lost.concat(hw);
+  if (words.length >= 5 && R.tr.vpos === R.tr.pos && Date.now() - (R.looked || 0) > 1200) {
+    R.looked = Date.now(); let f = Find.locate(words, R.id, R.lost.length);
+    if (!f && R.lost.length >= 8) { f = Find.locate(words, null, R.lost.length, 5); if (f && f.id === R.id) f = null; }
+    if (f && (f.id !== R.id || f.v < R.vv[0] || f.v > R.vv[R.vv.length - 1] || Math.abs(R.W.findIndex(w => w.v === f.v) + f.k - R.tr.pos) > 20)) return relocate(f, x);
+  }
+  paint();
+}
+function heardEnd() {
+  if (!R) return; const hw = R.cur ? Match.split(R.cur) : []; R.cur = '';
+  // Words that could not be followed are kept for a while, so the search for the place has more to go on.
+  if (R.find || R.tr.vpos === R.tr.pos) R.lost = R.lost.concat(hw).slice(-40); else R.lost = [];
+  if (R.find) return; R.tr.commit(); paint();
+}
+/* ---------- finding where the reciter is: an index of the words of every poem ---------- */
+const Find = (() => {
+  const idx = new Map(), done = new Set(), W = {};
+  // Loose word keys, because the recogniser often misses prefixes and endings.
+  const key = n => n.replace(/^[وف](?=...)/, '').replace(/^(بال|كال|فال|ال|لل)(?=..)/, '').replace(/[اهيو]$/, '');
+  function add(id) {
+    if (done.has(id) || !texts[id]) return; done.add(id); const L = W[id] = [];
+    texts[id].v.forEach((v, i) => { let k = 0; (v[0] + ' ' + v[1]).split(/\s+/).forEach(w => { const n = Match.norm(w); if (n) L.push({ n, v: i, k: k++ }); }); });
+    L.forEach((w, p) => { const c = key(w.n); if (c.length < 2) return; let a = idx.get(c); if (!a) idx.set(c, a = []); a.push(id, p); });
+  }
+  // Heard words and a stretch of a poem, matched in order, allowing for missed and extra words; returns the matched pairs.
+  function align(hw, L, lo, hi) {
+    const m = hw.length, n = hi - lo, D = Array.from({ length: m + 1 }, () => new Float32Array(n + 1));
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { const q = Match.sim(hw[i - 1], L[lo + j - 1].n); D[i][j] = Math.max(D[i - 1][j], D[i][j - 1], D[i - 1][j - 1] + (q >= .6 ? q : 0)); }
+    const pairs = []; for (let i = m, j = n; i > 0 && j > 0;) { if (D[i][j] === D[i - 1][j]) i--; else if (D[i][j] === D[i][j - 1]) j--; else { pairs.unshift([i - 1, lo + j - 1]); i--; j--; } }
+    return { score: D[m][n], pairs };
+  }
+  // Each heard word points to the places where it stands; the likeliest places are then matched word by word.
+  // The place wins if it matches well and no other place comes close. cur: where the words of the piece being heard
+  // now begin; the answer is where that piece begins in the poem.
+  function locate(hw, only, cur = 0, need = 3) {
+    const cut = Math.max(0, hw.length - 24); hw = hw.slice(cut); cur = Math.max(0, cur - cut); if (hw.length < 3) return null;
+    const votes = new Map();
+    hw.forEach((w, j) => { const c = key(w); if (c.length < 2) return; const a = idx.get(c); if (!a || a.length > 600) return;
+      for (let i = 0; i < a.length; i += 2) if (!only || a[i] === only) { const o = a[i] + '|' + Math.round((a[i + 1] - j) / 6); let e = votes.get(o); if (!e) votes.set(o, e = new Set()); e.add(j); } });
+    const cand = [...votes].filter(([, e]) => e.size >= 2).sort((x, y) => y[1].size - x[1].size).slice(0, 16);
+    const res = [];
+    for (const [o] of cand) {
+      const [id, b] = o.split('|'), L = W[id], lo = Math.max(0, b * 6 - 4), hi = Math.min(L.length, b * 6 + hw.length + 10);
+      if (hi - lo < 2) continue; const r = align(hw, L, lo, hi); r.id = id; r.at = r.pairs.length ? r.pairs[0][1] : lo; res.push(r);
+    }
+    res.sort((x, y) => y.score - x.score); const best = res[0]; if (!best || best.score < need || best.score < hw.length * .5) return null;
+    const second = res.find(r => r.id !== best.id || Math.abs(r.at - best.at) > 12);
+    if (second && best.score < second.score + 2) return null;
+    const L = W[best.id], h = best.pairs.find(([i]) => i >= cur) || best.pairs[best.pairs.length - 1], hv = L[h[1]];
+    const q = Math.min(L.length - 1, Math.max(0, h[1] - Math.min(Math.max(0, h[0] - cur), hv.k))), w = L[q];
+    return { id: best.id, p: q, v: w.v, k: w.k, n: +best.score.toFixed(1) };
+  }
+  return { add, locate };
+})();
+// Go on from the place found: a new session from that verse, while the microphone keeps listening.
+function relocate(f, x) {
+  const same = R && !R.find && R.id === f.id && !R.only, end = same && R.b >= f.v ? R.b : meta(f.id).n - 1, b = backTo;
+  recite(f.id, f.v, end, null, true); backTo = b;
+  for (let i = 0; i < f.k && i < R.W.length; i++) R.tr.base[i] = { s: S.UNSURE, heard: '', miss: false };
+  R.tr.pos = R.tr.vpos = Math.min(f.k, R.W.length); R.tr.view = R.tr.base; R.looked = Date.now(); ear.retarget(R);
+  R.lost = []; toast(t('found', { p: title(meta(f.id)), v: f.v + 1 })); heardText(x);
+}
+// All poems go into the index, so a jump to another poem can be found too.
+async function findAll() { await Promise.all(all().map(p => load(p.id).catch(() => {}))); all().forEach(p => Find.add(p.id)); }
+// From the home screen: listen first, then find the poem and the verse.
+async function findAny() {
+  backTo = 'digte'; await findAll();
+  R = { find: true, tr: new Match.Tracker([], st.set.level), W: [], el: [], vv: [], started: false, lost: [] };
+  $('#leaf').innerHTML = `<p class="chap" lang="ar">${esc(t('anyT'))}</p><p style="text-align:center;padding:30px 8px;font-size:17px">${esc(t('anyH'))}</p>`;
+  $('#rT').innerHTML = esc(t('anyT')); $('#hideSeg').innerHTML = ''; $('#say').hidden = true; setHeard(t('tapMic')); show('recite'); ear.kbMode(ear.engine() === 'kb');
+}
 $('#leaf').addEventListener('click', e => {
   const w = e.target.closest('.w'); if (!w || !R) return; const i = +w.dataset.w, x = R.tr.view[i]; if (x.s < 2) { $('#say').hidden = true; return; }
   const b = $('#say'); b.innerHTML = `<dl>${x.heard ? `<dt>${t('heard')}</dt><dd lang="ar">${esc(x.heard)}</dd>` : `<dt></dt><dd style="font:inherit;direction:inherit">${x.s === S.SKIP ? t('skipped') : ''}</dd>`}<dt>${t('is')}</dt><dd lang="ar">${esc(R.W[i].t)}</dd></dl><div class="seg"><button id="yR">${t('right')}</button><button id="yO">${t('ok')}</button></div>`;
   b.hidden = false; $('#yO').onclick = () => b.hidden = true; $('#yR').onclick = () => { R.tr.accept(i); b.hidden = true; paint(); };
 });
-$('#hint').onclick = () => { if (!R) return; ear.sync(); R.started = true; const i = R.tr.hint(); if (i >= 0) setHeard(R.W[i].t, true); paint(); };
+$('#hint').onclick = () => { if (!R || R.find) return; ear.sync(); R.started = true; const i = R.tr.hint(); if (i >= 0) setHeard(R.W[i].t, true); paint(); };
 $('#fin').onclick = () => finish();
 $('#mic').onclick = () => ear.toggle();
 
 /* ---------- listening: the AI on the phone, the phone's own recogniser, or the microphone on the Arabic keyboard ---------- */
 const ear = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, android = /Android/.test(navigator.userAgent), framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
-  let rec = null, want = false, done = 0, quick = 0, born = 0, got = false, quiet = 0, lock = null, kb = false, base = 0, idle = 0, ai = false;
+  let rec = null, want = false, done = 0, quick = 0, born = 0, got = false, quiet = 0, lock = null, kb = false, base = 0, idle = 0, ai = false, target = null;
   const engine = () => framed ? 'kb' : st.set.mic === 'kb' ? 'kb' : st.set.mic === 'ai' && typeof AI !== 'undefined' && AI.ok() ? 'ai' : SR ? 'sr' : typeof AI !== 'undefined' && AI.ok() ? 'ai' : 'kb';
   const mark = on => { $('#mic').classList.toggle('on', on); $('#mic').setAttribute('aria-label', t(on ? 'stopMic' : 'startMic')); $('#micI').style.display = on ? 'none' : ''; $('#stopI').style.display = on ? '' : 'none'; };
   const note = (k, o) => { const n = $('#micNote'); n.hidden = !k; if (!k) return; n.innerHTML = `${esc(t(k, o))}${kb || k === 'aiLoad' || k === 'aiPrep' ? '' : ` <button class="ghost" style="min-height:36px;padding:0 4px" id="toKb">${t('useKb')}</button>`}`; if ($('#toKb')) $('#toKb').onclick = () => { stop(); kbMode(true); $('#kbT').focus(); }; };
@@ -183,8 +260,8 @@ const ear = (() => {
       $('#mic').disabled = false; note(''); if (view !== 'recite') return;
     }
     try {
-      const mine = R;
-      await AI.start({ text: (x, final) => { if (!R || R !== mine) return; if (x) heardText(x); if (final) heardEnd(); if (!want && !AI.pending()) setHeard(t(R.started ? 'paused' : 'tapMic')); },
+      target = R;
+      await AI.start({ text: (x, final) => { if (!R || R !== target) return; if (x) heardText(x); if (final) heardEnd(); if (!want && !AI.pending()) setHeard(t(R.started ? 'paused' : 'tapMic')); },
         voice: v => { if (want) setHeard(t(v ? 'listening' : AI.pending() ? 'writing' : 'listening')); } });
     } catch (e) { note(e && e.name === 'NotAllowedError' ? 'e_mic' : 'aiErr'); return; }
     ai = true; want = true; mark(true); awake(true); setHeard(t('listening'));
@@ -208,14 +285,14 @@ const ear = (() => {
   function sync() { clearTimeout(idle); if (kb) base = words().length; }
   $('#kbT').addEventListener('input', () => { const w = words(); if (w.length < base) base = w.length ? Math.max(0, w.length - 1) : 0; heardText(w.slice(base).join(' ')); $('#kbT').scrollTop = 1e5; clearTimeout(idle); idle = setTimeout(() => { heardEnd(); base = words().length; }, 2600); });
   $('#kbT').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); heardEnd(); base = words().length; } });
-  return { toggle: () => want ? stop() : start(), stop, sync, kbMode, engine, busy, drain, framed };
+  return { toggle: () => want ? stop() : start(), stop, sync, kbMode, engine, busy, drain, framed, retarget: r => { target = r; } };
 })();
 function stopEar() { ear.stop(); if (R) clearTimeout(R.ending); $('#kbT').blur(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && view === 'recite') ear.stop(); });
 
 /* ---------- result, and when to see each verse again ---------- */
 async function finish() {
-  if (!R || R.closing) return; if (ear.busy()) { R.closing = true; setHeard(t('wait')); await ear.drain(); if (R) R.closing = false; } if (!R || view !== 'recite') return; ear.sync(); R.tr.commit(); const r = R, B = r.tr.base; let end = r.tr.pos; while (end < B.length && B[end].s !== S.H) end++; stopEar(); const read = B.slice(0, end), c = s => read.filter(x => x.s === s).length;
+  if (!R || R.closing) return; if (R.find) { stopEar(); return show(backTo); } if (ear.busy()) { R.closing = true; setHeard(t('wait')); await ear.drain(); if (R) R.closing = false; } if (!R || view !== 'recite') return; ear.sync(); R.tr.commit(); const r = R, B = r.tr.base; let end = r.tr.pos; while (end < B.length && B[end].s !== S.H) end++; stopEar(); const read = B.slice(0, end), c = s => read.filter(x => x.s === s).length;
   const right = c(S.OK) + c(S.FIXED) + c(S.UNSURE), tot = read.length, bad = new Set(), soft = new Set(), lastW = new Map(); r.W.forEach((w, i) => lastW.set(w.v, i)); const full = new Set(r.vv.filter(v => lastW.get(v) < end));
   read.forEach((x, i) => { const v = r.W[i].v; if (x.s === S.WRONG || x.s === S.SKIP || x.s === S.HINT || x.s === S.H) bad.add(v); else if (x.s === S.FIXED) soft.add(v); });
   if (tot && !r.peeked) {

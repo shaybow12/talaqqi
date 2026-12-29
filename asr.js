@@ -34,7 +34,7 @@ const AI = (() => {
   }
   function pump() {
     if (busy || !queue.length || !worker) return;
-    busy = queue.shift(); worker.postMessage({ type: 'run', id: busy.id, seg: busy.seg, final: busy.final, audio: busy.audio }, [busy.audio.buffer]);
+    busy = queue.shift(); worker.postMessage({ type: 'run', id: busy.id, seg: busy.seg, key: busy.sess + '/' + busy.seg, final: busy.final, audio: busy.audio }, [busy.audio.buffer]);
   }
   function idle() { if (done && !busy && !queue.length) { const d = done; done = null; d(); } }
   const join = (fr, n = fr.length) => { const a = new Float32Array(n * FR); for (let i = 0; i < n; i++) a.set(fr[i], i * FR); return a; };
@@ -43,8 +43,8 @@ const AI = (() => {
   function finalize(n, speechEnd = n) {
     if (n * FR >= RATE * .5) {
       queue = queue.filter(j => j.final);
-      if (busy && !busy.final && busy.seg === segNo && busy.upto >= speechEnd) busy.promote = true;
-      else if (lastLive && lastLive.seg === segNo && lastLive.upto >= speechEnd) { stats.reused++; cb.text && cb.text(lastLive.text, true); if (busy && !busy.final) busy.stale = true; }
+      if (busy && !busy.final && busy.seg === segNo && busy.upto >= speechEnd - 5) busy.promote = true;
+      else if (lastLive && lastLive.seg === segNo && lastLive.upto >= speechEnd - 5) { stats.reused++; cb.text && cb.text(lastLive.text, true); if (busy && !busy.final) busy.stale = true; }
       else { if (busy && !busy.final) busy.stale = true; queue.push({ id: Math.random(), sess, seg: segNo, final: true, audio: join(seg, n) }); }
     }
     seg = seg.slice(n); segE = segE.slice(n); segNo++; lastInt = 0; lastLive = null; pump();
@@ -62,16 +62,16 @@ const AI = (() => {
     }
     seg.push(f); segE.push(e); quiet = voiced ? 0 : quiet + 1;
     const n = seg.length;
-    // A piece ends at a pause of 0.5 s once it holds 2 s of speech, or at any pause of 1 s.
-    if ((quiet >= 25 && (n - quiet) >= 100) || quiet >= 50) { finalize(n - quiet + 8, n - quiet + 2); speaking = false; seg = []; segE = []; pre = []; onset = 0; cb.voice && cb.voice(false); return; }
-    if (n >= 500) {                                   // 10 s without a pause: cut at the quietest moment between 6 and 10 s
-      let best = 300, bv = 1e9; for (let i = 300; i < 490; i++) { let s = 0; for (let k = 0; k < 8; k++) s += segE[i + k]; if (s < bv) { bv = s; best = i + 4; } }
+    // A piece ends at a pause of 0.4 s once it holds 1.5 s of speech (about a half-line), or at any pause of 0.8 s.
+    if ((quiet >= 20 && (n - quiet) >= 75) || quiet >= 40) { finalize(n - quiet + 8, n - quiet + 2); speaking = false; seg = []; segE = []; pre = []; onset = 0; cb.voice && cb.voice(false); return; }
+    if (n >= 400) {                                   // 8 s without a pause: cut at the quietest moment between 4.5 and 8 s
+      let best = 225, bv = 1e9; for (let i = 225; i < 390; i++) { let s = 0; for (let k = 0; k < 8; k++) s += segE[i + k]; if (s < bv) { bv = s; best = i + 4; } }
       finalize(best); return;
     }
     // While speaking: write down what has been said so far, again and again, whenever the AI is free.
-    if (!busy && !queue.length && n >= 35 && n - lastInt >= 30) {
+    if (!busy && !queue.length && n >= 20 && n - lastInt >= 12) {
       lastInt = n; stats.live++; busy = { id: Math.random(), sess, seg: segNo, final: false, upto: n, audio: join(seg) };
-      worker.postMessage({ type: 'run', id: busy.id, seg: busy.seg, final: false, audio: busy.audio }, [busy.audio.buffer]);
+      worker.postMessage({ type: 'run', id: busy.id, seg: busy.seg, key: sess + '/' + segNo, final: false, audio: busy.audio }, [busy.audio.buffer]);
     }
   }
   // The microphone gives 44.1 or 48 kHz: average down to 16 kHz.
