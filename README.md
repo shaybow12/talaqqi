@@ -12,9 +12,9 @@ Adresse: https://shaybow12.github.io/talaqqi/
 - `strings.js`: tekster på dansk, engelsk og arabisk
 - `texts/`: digtene
 - `asr.js`, `asr-worker.js`, `mic-worklet.js`: AI-lytteren. Den optager mikrofonen, deler oplæsningen op ved pauserne og lader Whisper skrive hvert stykke ned, på selve telefonen.
-- `models/whisper-base/`: talemodellen Whisper base (int8 ONNX). Den præcise model, Whisper small, hentes fra Hugging Face (Xenova/whisper-small).
+- `models/whisper-base-live/`: talemodellen Whisper base (int8 ONNX). Encoderen er ændret, så den kun læser den lyd, der er, i stedet for altid 30 sekunder. Det gør hver omgang flere gange hurtigere, så ordene kan komme, mens man læser.
 - `vendor/`: Transformers.js 4.3.2 og ONNX Runtime Web, som kører modellen i browseren.
-- `sw.js`: gemmer appen på telefonen. Ret `CACHE` til et nyt navn ved hver ny version. AI-filerne ligger i `talaqqi-ai-1`.
+- `sw.js`: gemmer appen på telefonen. Ret `CACHE` til et nyt navn ved hver ny version. AI-filerne ligger i `talaqqi-ai-2`.
 
 ## Tekster
 

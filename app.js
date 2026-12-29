@@ -174,7 +174,7 @@ const ear = (() => {
   function off() { want = false; mark(false); awake(false); clearTimeout(quiet); if (!kb && view === 'recite') setHeard(t(R && R.started ? 'paused' : 'tapMic')); }
   // the AI: asks once before the download, then listens
   async function startAI() {
-    const m = st.set.ai === 'small' ? 'small' : 'base';
+    const m = 'base';
     if (AI.loaded !== m) {
       if (!st.aiOk[m]) { const yes = await new Promise(r => ask(t('aiQ'), t('aiGet'), () => r(true), t('aiQt', { mb: AI.SIZE[m] }), () => r(false))); if (!yes || view !== 'recite') return; }
       note('aiPrep'); $('#mic').disabled = true;
@@ -255,7 +255,7 @@ function more() {
   const s = st.set, seg = (k, o) => `<div class="seg" role="group">${o.map(([v, n]) => `<button data-k="${k}" data-x="${v}" aria-pressed="${String(s[k]) === String(v)}">${n}</button>`).join('')}</div>`, box = $('#mere');
   box.innerHTML = `<div style="height:calc(env(safe-area-inset-top,0px) + 8px)"></div><h2 class="h2">${t('t3')}</h2><div class="card">
   <div class="set"><h3>${t('strict')}</h3>${seg('level', [['mild', t('mild')], ['normal', t('normal')], ['strict', t('hard2')]])}<p class="small">${t('strictH')}</p></div>
-  <div class="set"><h3>${t('micT')}</h3>${seg('mic', [['ai', t('micAi')], ['sr', t('micSr')], ['kb', t('micKb')]])}<p class="small">${t(s.mic === 'ai' ? 'micAiH' : s.mic === 'sr' ? 'micSrH' : 'micH')}</p>${s.mic === 'ai' ? `<h3 style="margin-top:14px">${t('aiModel')}</h3>${seg('ai', [['base', t('aiBase')], ['small', t('aiSmall')]])}<p class="small">${t('aiModelH')}</p>` : ''}</div>
+  <div class="set"><h3>${t('micT')}</h3>${seg('mic', [['ai', t('micAi')], ['sr', t('micSr')], ['kb', t('micKb')]])}<p class="small">${t(s.mic === 'ai' ? 'micAiH' : s.mic === 'sr' ? 'micSrH' : 'micH')}</p></div>
   <div class="set"><h3>${t('size')}</h3>${seg('fs', [[21, 'A'], [25, 'A+'], [30, 'A++']])}</div>
   <div class="set"><h3>${t('theme')}</h3>${seg('mode', [['auto', t('auto')], ['light', t('light')], ['dark', t('dark')]])}</div>
   <div class="set"><h3>${t('lang')}</h3>${seg('lang', [['da', 'Dansk'], ['en', 'English'], ['ar', 'العربية']])}</div></div>
@@ -271,5 +271,8 @@ if (pwa) { const fit = () => { const l = matchMedia('(orientation: landscape)').
 if (window.visualViewport) { const lift = () => { const k = view === 'recite' ? Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) : 0; $('.dock').style.transform = k > 60 ? `translateY(${-k}px)` : ''; }; visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift); }
 try { history.scrollRestoration = 'manual'; } catch (e) {}
 look(); show(['gentag', 'mere'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'digte');
-try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // When a new service worker takes over just after opening, load once more so the AI gets the faster, isolated mode.
+  if ('serviceWorker' in navigator && !self.crossOriginIsolated) { const t0 = Date.now(); navigator.serviceWorker.addEventListener('controllerchange', () => { try { if (Date.now() - t0 < 6000 && view === 'digte' && !sessionStorage.getItem('tq-re')) { sessionStorage.setItem('tq-re', 1); location.reload(); } } catch (e) {} }); }
+} catch (e) {}
 }

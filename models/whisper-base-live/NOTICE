@@ -1,0 +1,4 @@
+Whisper base (OpenAI, https://huggingface.co/openai/whisper-base), Apache License 2.0.
+From the int8 ONNX export onnx-community/whisper-base (https://huggingface.co/onnx-community/whisper-base).
+Changed: the encoder slices its position table to the length of the sound it gets, so it can encode
+less than 30 seconds at a time. The weights are unchanged.
